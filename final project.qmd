@@ -21,6 +21,8 @@ library(mclust)
 library(randomForest)
 library(Metrics)
 ```
+
+
 ```{r}
 # Function to download FRED data
 get_fred <- function(series_id) {
@@ -40,7 +42,10 @@ get_fred <- function(series_id) {
 
   return(data)
 }
+```
 
+
+```{r}
 # Download datasets
 unrate <- get_fred("UNRATE")
 icsa   <- get_fred("ICSA")
@@ -99,6 +104,8 @@ X <- data %>%
   select(ICSA, INDPRO, FEDFUNDS, CPIAUCSL, AWHMAN)
 ```
 
+
+#Creating training and test data
 ```{r}
 n <- nrow(data)
 
@@ -112,6 +119,7 @@ X_train <- train_data %>%
 ```
 
 
+# Standardizing the data
 
 ```{r}
 scaler <- preProcess <- list(
@@ -126,6 +134,7 @@ X_train_scaled <- scale(
 )
 ```
 
+#Fitting GMMs
 ```{r}
 set.seed(154)
 
@@ -137,52 +146,28 @@ gmm <- Mclust(
 summary(gmm)
 ```
 
+#Data cleaning 
 ```{r}
 cluster <- gmm$classification
-
 outlier_score <- numeric(nrow(X_train_scaled))
 
 for (k in unique(cluster)) {
-
   idx <- which(cluster == k)
 
-  cluster_data <- X_train_scaled[idx, , drop = FALSE]
-
-  if (length(idx) > 6) {
-
-    outlier_score[idx] <- mahalanobis(
-      cluster_data,
-      center = colMeans(cluster_data),
-      cov = cov(cluster_data)
-    )
-
-  } else {
-
-    outlier_score[idx] <- 0
-  }
+  outlier_score[idx] <- mahalanobis(
+    X_train_scaled[idx, ],
+    colMeans(X_train_scaled[idx, ]),
+    cov(X_train_scaled[idx, ])
+  )
 }
 
-# Identify extreme observations
-cutoff <- qchisq(0.999, df = ncol(X_train_scaled))
+outliers <- outlier_score > qchisq(0.999, df = 5)
 
-outliers <- outlier_score > cutoff
-
-# Examine flagged observations
 train_data[outliers, ]
 ```
-```{r}
-# Training data
-rf_train <- train_data %>%
-  select(UNRATE, ICSA, INDPRO, FEDFUNDS,
-         CPIAUCSL, AWHMAN)
-
-# Testing data
-rf_test <- test_data %>%
-  select(UNRATE, ICSA, INDPRO, FEDFUNDS,
-         CPIAUCSL, AWHMAN)
-```
 
 
+#Fitting RF
 ```{r}
 set.seed(154)
 
@@ -197,6 +182,7 @@ rf_model <- randomForest(
 print(rf_model)
 ```
 
+#RF Prediction and Evaluaiton 
 ```{r}
 # Predictions
 predictions <- predict(
@@ -216,6 +202,7 @@ cat("MAE:", MAE, "\n")
 cat("R-squared:", R2, "\n")
 ```
 
+#Plotting RF result
 ```{r}
 results <- data.frame(
   Date = test_data$month,
