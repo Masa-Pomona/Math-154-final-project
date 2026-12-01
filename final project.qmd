@@ -99,11 +99,6 @@ data <- unrate %>%
 head(data)
 summary(data)
 ```
-```{r}
-X <- data %>%
-  select(ICSA, INDPRO, FEDFUNDS, CPIAUCSL, AWHMAN)
-```
-
 
 #Creating training and test data
 ```{r}
@@ -118,23 +113,14 @@ X_train <- train_data %>%
   select(ICSA, INDPRO, FEDFUNDS, CPIAUCSL, AWHMAN)
 ```
 
-
-# Standardizing the data
-
+# Standardize the five independent variables
 ```{r}
-scaler <- preProcess <- list(
-  center = colMeans(X_train),
-  scale = apply(X_train, 2, sd)
-)
-
 X_train_scaled <- scale(
-  X_train,
-  center = scaler$center,
-  scale = scaler$scale
+  data[, c("ICSA", "INDPRO", "FEDFUNDS", "CPIAUCSL", "AWHMAN")]
 )
 ```
 
-#Fitting GMMs
+# Fit Gaussian Mixture Models
 ```{r}
 set.seed(154)
 
@@ -145,6 +131,9 @@ gmm <- Mclust(
 
 summary(gmm)
 ```
+
+
+
 
 #Data cleaning 
 ```{r}
@@ -222,12 +211,4 @@ ggplot(results, aes(x = Date)) +
   theme_minimal()
 ```
 
-```{r}
-importance(rf_model)
-
-varImpPlot(
-  rf_model,
-  main = "Importance of Macroeconomic Variables"
-)
-```
 
