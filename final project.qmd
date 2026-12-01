@@ -6,3 +6,241 @@ format: html
 
 Test test
 
+```{r}
+install.packages(c(
+  "tidyverse",
+  "lubridate",
+  "mclust",
+  "randomForest",
+  "Metrics"
+))
+
+library(tidyverse)
+library(lubridate)
+library(mclust)
+library(randomForest)
+library(Metrics)
+```
+```{r}
+# Function to download FRED data
+get_fred <- function(series_id) {
+
+  url <- paste0(
+    "https://fred.stlouisfed.org/graph/fredgraph.csv?id=",
+    series_id
+  )
+
+  data <- read.csv(url)
+
+  colnames(data) <- c("date", series_id)
+
+  data$date <- as.Date(data$date)
+
+  data[[series_id]] <- as.numeric(data[[series_id]])
+
+  return(data)
+}
+
+# Download datasets
+unrate <- get_fred("UNRATE")
+icsa   <- get_fred("ICSA")
+indpro <- get_fred("INDPRO")
+fedfunds <- get_fred("FEDFUNDS")
+cpi    <- get_fred("CPIAUCSL")
+awhman <- get_fred("AWHMAN")
+```
+
+
+```{r}
+icsa_monthly <- icsa %>%
+  mutate(month = floor_date(date, "month")) %>%
+  group_by(month) %>%
+  summarise(ICSA = mean(ICSA, na.rm = TRUE))
+```
+
+
+```{r}
+data <- unrate %>%
+  mutate(month = floor_date(date, "month")) %>%
+  select(month, UNRATE) %>%
+  left_join(icsa_monthly, by = "month") %>%
+  left_join(
+    indpro %>%
+      mutate(month = floor_date(date, "month")) %>%
+      select(month, INDPRO),
+    by = "month"
+  ) %>%
+  left_join(
+    fedfunds %>%
+      mutate(month = floor_date(date, "month")) %>%
+      select(month, FEDFUNDS),
+    by = "month"
+  ) %>%
+  left_join(
+    cpi %>%
+      mutate(month = floor_date(date, "month")) %>%
+      select(month, CPIAUCSL),
+    by = "month"
+  ) %>%
+  left_join(
+    awhman %>%
+      mutate(month = floor_date(date, "month")) %>%
+      select(month, AWHMAN),
+    by = "month"
+  ) %>%
+  arrange(month) %>%
+  drop_na()
+
+head(data)
+summary(data)
+```
+```{r}
+X <- data %>%
+  select(ICSA, INDPRO, FEDFUNDS, CPIAUCSL, AWHMAN)
+```
+
+```{r}
+n <- nrow(data)
+
+train_size <- floor(0.8 * n)
+
+train_data <- data[1:train_size, ]
+test_data  <- data[(train_size + 1):n, ]
+
+X_train <- train_data %>%
+  select(ICSA, INDPRO, FEDFUNDS, CPIAUCSL, AWHMAN)
+```
+
+
+
+```{r}
+scaler <- preProcess <- list(
+  center = colMeans(X_train),
+  scale = apply(X_train, 2, sd)
+)
+
+X_train_scaled <- scale(
+  X_train,
+  center = scaler$center,
+  scale = scaler$scale
+)
+```
+
+```{r}
+set.seed(154)
+
+gmm <- Mclust(
+  X_train_scaled,
+  G = 1:6
+)
+
+summary(gmm)
+```
+
+```{r}
+cluster <- gmm$classification
+
+outlier_score <- numeric(nrow(X_train_scaled))
+
+for (k in unique(cluster)) {
+
+  idx <- which(cluster == k)
+
+  cluster_data <- X_train_scaled[idx, , drop = FALSE]
+
+  if (length(idx) > 6) {
+
+    outlier_score[idx] <- mahalanobis(
+      cluster_data,
+      center = colMeans(cluster_data),
+      cov = cov(cluster_data)
+    )
+
+  } else {
+
+    outlier_score[idx] <- 0
+  }
+}
+
+# Identify extreme observations
+cutoff <- qchisq(0.999, df = ncol(X_train_scaled))
+
+outliers <- outlier_score > cutoff
+
+# Examine flagged observations
+train_data[outliers, ]
+```
+```{r}
+# Training data
+rf_train <- train_data %>%
+  select(UNRATE, ICSA, INDPRO, FEDFUNDS,
+         CPIAUCSL, AWHMAN)
+
+# Testing data
+rf_test <- test_data %>%
+  select(UNRATE, ICSA, INDPRO, FEDFUNDS,
+         CPIAUCSL, AWHMAN)
+```
+
+
+```{r}
+set.seed(154)
+
+rf_model <- randomForest(
+  UNRATE ~ .,
+  data = rf_train,
+  ntree = 500,
+  mtry = 2,
+  importance = TRUE
+)
+
+print(rf_model)
+```
+
+```{r}
+# Predictions
+predictions <- predict(
+  rf_model,
+  newdata = rf_test
+)
+
+actual <- rf_test$UNRATE
+
+# Evaluation metrics
+RMSE <- rmse(actual, predictions)
+MAE  <- mae(actual, predictions)
+R2   <- cor(actual, predictions)^2
+
+cat("RMSE:", RMSE, "\n")
+cat("MAE:", MAE, "\n")
+cat("R-squared:", R2, "\n")
+```
+
+```{r}
+results <- data.frame(
+  Date = test_data$month,
+  Actual = actual,
+  Predicted = predictions
+)
+
+ggplot(results, aes(x = Date)) +
+  geom_line(aes(y = Actual, color = "Actual")) +
+  geom_line(aes(y = Predicted, color = "Predicted")) +
+  labs(
+    title = "Actual vs Predicted Unemployment Rate",
+    x = "Date",
+    y = "Unemployment Rate (%)",
+    color = "Series"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+importance(rf_model)
+
+varImpPlot(
+  rf_model,
+  main = "Importance of Macroeconomic Variables"
+)
+```
+
