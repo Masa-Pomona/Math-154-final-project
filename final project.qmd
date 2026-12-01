@@ -3,9 +3,6 @@ title: "final project"
 format: html
 ---
 
-
-Test test
-
 ```{r}
 install.packages(c(
   "tidyverse",
@@ -22,9 +19,8 @@ library(randomForest)
 library(Metrics)
 ```
 
-
-```{r}
 # Function to download FRED data
+```{r}
 get_fred <- function(series_id) {
 
   url <- paste0(
@@ -44,9 +40,8 @@ get_fred <- function(series_id) {
 }
 ```
 
-
-```{r}
 # Download datasets
+```{r}
 unrate <- get_fred("UNRATE")
 icsa   <- get_fred("ICSA")
 indpro <- get_fred("INDPRO")
@@ -55,7 +50,7 @@ cpi    <- get_fred("CPIAUCSL")
 awhman <- get_fred("AWHMAN")
 ```
 
-
+#adjusting the time frame
 ```{r}
 icsa_monthly <- icsa %>%
   mutate(month = floor_date(date, "month")) %>%
@@ -63,7 +58,7 @@ icsa_monthly <- icsa %>%
   summarise(ICSA = mean(ICSA, na.rm = TRUE))
 ```
 
-
+#Creating a metrics 
 ```{r}
 data <- unrate %>%
   mutate(month = floor_date(date, "month")) %>%
@@ -131,8 +126,6 @@ gmm <- Mclust(
 
 summary(gmm)
 ```
-
-
 
 
 #Data cleaning 
