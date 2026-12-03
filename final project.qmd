@@ -151,6 +151,12 @@ train_data[outliers, ]
 
 #Fitting RF
 ```{r}
+n <- nrow(data)
+train_size <- floor(0.8 * n)
+
+rf_train <- data[1:train_size, ]
+rf_test <- data[(train_size + 1):n, ]
+
 set.seed(154)
 
 rf_model <- randomForest(
