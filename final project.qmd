@@ -1,16 +1,9 @@
 ---
 title: "final project"
-format: html
+format: pdf
 ---
 
 ```{r}
-install.packages(c(
-  "tidyverse",
-  "lubridate",
-  "mclust",
-  "randomForest",
-  "Metrics"
-))
 
 library(tidyverse)
 library(lubridate)
