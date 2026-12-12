@@ -202,5 +202,8 @@ ggplot(results, aes(x = Date)) +
   ) +
   theme_minimal()
 ```
-
+#Fused Lasso
+```{r}
+install.packages("genlasso")
+```
 
