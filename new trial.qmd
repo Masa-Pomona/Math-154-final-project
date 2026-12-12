@@ -1,14 +1,9 @@
 ---
-title: "new trial"
+title: "Final Version of Data Analysis"
 format: html
 ---
-
+# Install Packages
 ```{r}
-
-# ============================================================
-# 0. INSTALL AND LOAD PACKAGES
-# ============================================================
-
 packages <- c(
   "dplyr", "lubridate", "tidyr", "mclust",
   "randomForest", "glmnet", "genlasso", "ggplot2"
@@ -28,12 +23,11 @@ library(randomForest)
 library(glmnet)
 library(genlasso)
 library(ggplot2)
+```
 
 
-# ============================================================
-# 1. FUNCTION TO DOWNLOAD FRED DATA
-# ============================================================
-
+# Getting FRED data
+```{r}
 get_fred <- function(series_id) {
 
   url <- paste0(
@@ -50,35 +44,35 @@ get_fred <- function(series_id) {
 
   return(data)
 }
+```
 
 
-# ============================================================
-# 2. DOWNLOAD DATASETS
-# ============================================================
-
+#Dependent Variable and Independent Variables 
+```{r}
+#Dependent Variable
 unrate <- get_fred("UNRATE")
+
+#Explanatory Variables
 icsa <- get_fred("ICSA")
 indpro <- get_fred("INDPRO")
 fedfunds <- get_fred("FEDFUNDS")
 cpi <- get_fred("CPIAUCSL")
 awhman <- get_fred("AWHMAN")
+```
 
 
-# ============================================================
-# 3. ADJUST ICSA TO MONTHLY FREQUENCY
-# ============================================================
-
+#Data processing:
+Here, we are adjusting the time frame of each variables into monthly frequency. 
+```{r}
 icsa_monthly <- icsa %>%
   mutate(month = floor_date(date, "month")) %>%
   group_by(month) %>%
   summarise(ICSA = mean(ICSA, na.rm = TRUE),
             .groups = "drop")
+```
 
-
-# ============================================================
-# 4. COMBINE DATASETS
-# ============================================================
-
+#Combining Data into one metrix
+```{r}
 data <- unrate %>%
   mutate(month = floor_date(date, "month")) %>%
   select(month, UNRATE) %>%
@@ -112,12 +106,10 @@ data <- unrate %>%
 
 head(data)
 summary(data)
+```
 
-
-# ============================================================
-# 5. CREATE TRAINING AND TEST DATA
-# ============================================================
-
+#Making training and test data 
+```{r}
 predictors <- c(
   "ICSA", "INDPRO", "FEDFUNDS", "CPIAUCSL", "AWHMAN"
 )
@@ -127,12 +119,10 @@ train_size <- floor(0.8 * n)
 
 train_data <- data[1:train_size, ]
 test_data <- data[(train_size + 1):n, ]
+```
 
-
-# ============================================================
-# 6. STANDARDIZE TRAINING PREDICTORS FOR GMM
-# ============================================================
-
+#Standardizing data for Gmms
+```{r}
 X_train <- as.matrix(train_data[, predictors])
 
 gmm_mean <- colMeans(X_train)
@@ -143,12 +133,10 @@ X_train_scaled <- scale(
   center = gmm_mean,
   scale = gmm_sd
 )
+```
 
-
-# ============================================================
-# 7. FIT GAUSSIAN MIXTURE MODEL
-# ============================================================
-
+# 7. FIt GMMs
+```{r}
 set.seed(154)
 
 gmm <- Mclust(
@@ -157,12 +145,10 @@ gmm <- Mclust(
 )
 
 summary(gmm)
+```
 
-
-# ============================================================
-# 8. IDENTIFY OUTLIERS USING MAHALANOBIS DISTANCE
-# ============================================================
-
+# Identifying outliers
+```{r}
 cluster <- gmm$classification
 
 outlier_score <- numeric(nrow(X_train_scaled))
@@ -173,14 +159,12 @@ for (k in unique(cluster)) {
 
   cluster_data <- X_train_scaled[idx, , drop = FALSE]
 
-  # Avoid unstable covariance estimates in tiny clusters
   if (nrow(cluster_data) <= ncol(cluster_data)) {
     next
   }
 
   cluster_cov <- cov(cluster_data)
 
-  # Small regularization to improve numerical stability
   cluster_cov <- cluster_cov +
     diag(1e-6, ncol(cluster_data))
 
@@ -192,35 +176,16 @@ for (k in unique(cluster)) {
 }
 
 outliers <- outlier_score > qchisq(0.999, df = 5)
-
-# Create cleaned training dataset
 train_data_clean <- train_data[!outliers, ]
 
 cat("Original training observations:", nrow(train_data), "\n")
 cat("Identified outliers:", sum(outliers), "\n")
 cat("Cleaned training observations:", nrow(train_data_clean), "\n")
+```
 
 
-# ============================================================
-# 9. COMMON EVALUATION FUNCTION
-# ============================================================
-
-evaluate_model <- function(actual, predicted) {
-
-  RMSE <- sqrt(mean((actual - predicted)^2))
-  MAE <- mean(abs(actual - predicted))
-
-  R2 <- 1 - sum((actual - predicted)^2) /
-    sum((actual - mean(actual))^2)
-
-  return(c(RMSE = RMSE, MAE = MAE, R2 = R2))
-}
-
-
-# ============================================================
-# 10. RANDOM FOREST
-# ============================================================
-
+#Fit random Forest
+```{r}
 set.seed(154)
 
 rf_model <- randomForest(
@@ -249,13 +214,10 @@ print(rf_metrics)
 
 # Variable importance
 varImpPlot(rf_model)
+```
 
-
-# ============================================================
-# 11. LASSO
-# ============================================================
-
-# Split cleaned training data into training and validation sets
+# Fit Lasso
+```{r}
 n_clean <- nrow(train_data_clean)
 
 validation_size <- floor(0.2 * n_clean)
@@ -362,15 +324,10 @@ lasso_metrics <- evaluate_model(
 
 cat("\nLASSO RESULTS\n")
 print(lasso_metrics)
+```
 
-
-# ============================================================
-# 12. FUSED LASSO
-# ============================================================
-
-# Construct fusion penalty matrix
-# Adjacent predictors are encouraged to have similar coefficients
-
+# Fused Lasso
+```{r}
 D <- matrix(0, nrow = 4, ncol = 5)
 
 for (i in 1:4) {
@@ -378,7 +335,6 @@ for (i in 1:4) {
   D[i, i + 1] <- 1
 }
 
-# Center response because genlasso has no intercept
 fused_y_mean <- mean(y_inner)
 fused_y <- y_inner - fused_y_mean
 
@@ -390,7 +346,6 @@ fused_fit <- fusedlasso(
   gamma = 1
 )
 
-# Select lambda using validation RMSE
 fused_lambda <- fused_fit$lambda
 
 fused_valid_pred <- predict(
@@ -411,7 +366,6 @@ best_fused_lambda <- fused_lambda[
   which.min(fused_valid_rmse)
 ]
 
-# Refit using all cleaned training observations
 full_y_mean <- mean(train_data_clean$UNRATE)
 
 full_y_centered <- train_data_clean$UNRATE - full_y_mean
@@ -423,14 +377,12 @@ final_fused <- fusedlasso(
   gamma = 1
 )
 
-# Transfer selected relative lambda to final fit
 fused_lambda_ratio <- best_fused_lambda /
   max(fused_fit$lambda)
 
 final_fused_lambda <- fused_lambda_ratio *
   max(final_fused$lambda)
 
-# Test predictions
 fused_predictions <- as.numeric(
   predict(
     final_fused,
@@ -446,12 +398,21 @@ fused_metrics <- evaluate_model(
 
 cat("\nFUSED LASSO RESULTS\n")
 print(fused_metrics)
+```
 
 
-# ============================================================
-# 13. COMPARE ALL THREE MODELS
-# ============================================================
+# Compare tree models
+```{r}
 
+evaluate_model <- function(actual, predicted) {
+
+  RMSE <- sqrt(mean((actual - predicted)^2))
+  MAE <- mean(abs(actual - predicted))
+
+  R2 <- 1 - sum((actual - predicted)^2) /
+    sum((actual - mean(actual))^2)
+
+  return(c(RMSE = RMSE, MAE = MAE, R2 = R2))
 comparison <- data.frame(
   Model = c("Random Forest", "LASSO", "Fused LASSO"),
   RMSE = c(
@@ -473,11 +434,10 @@ comparison <- data.frame(
 
 print(comparison)
 
+```
 
-# ============================================================
-# 14. RANDOM FOREST PLOT
-# ============================================================
-
+# Random Forest Plot
+```{r}
 rf_results <- data.frame(
   Date = test_data$month,
   Actual = test_data$UNRATE,
@@ -494,12 +454,10 @@ ggplot(rf_results, aes(x = Date)) +
     color = "Series"
   ) +
   theme_minimal()
+```
 
-
-# ============================================================
-# 15. LASSO PLOT
-# ============================================================
-
+#Lasso Plot 
+```{r}
 lasso_results <- data.frame(
   Date = test_data$month,
   Actual = test_data$UNRATE,
@@ -516,12 +474,10 @@ ggplot(lasso_results, aes(x = Date)) +
     color = "Series"
   ) +
   theme_minimal()
+```
 
-
-# ============================================================
-# 16. FUSED LASSO PLOT
-# ============================================================
-
+# Fused Lasso plot
+```{r}
 fused_results <- data.frame(
   Date = test_data$month,
   Actual = test_data$UNRATE,
@@ -540,4 +496,3 @@ ggplot(fused_results, aes(x = Date)) +
   theme_minimal()
 
 ```
-
