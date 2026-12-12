@@ -1,6 +1,6 @@
 ---
 title: "Final Version of Data Analysis"
-format: html
+format: pdf
 ---
 # Install Packages
 ```{r}
