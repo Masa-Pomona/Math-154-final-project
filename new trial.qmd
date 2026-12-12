@@ -413,6 +413,14 @@ evaluate_model <- function(actual, predicted) {
     sum((actual - mean(actual))^2)
 
   return(c(RMSE = RMSE, MAE = MAE, R2 = R2))
+}
+
+rf_metrics <- evaluate_model(test_data$UNRATE, rf_predictions)
+
+lasso_metrics <- evaluate_model(test_data$UNRATE, lasso_predictions)
+
+fused_metrics <- evaluate_model(test_data$UNRATE, fused_predictions)
+
 comparison <- data.frame(
   Model = c("Random Forest", "LASSO", "Fused LASSO"),
   RMSE = c(
@@ -433,7 +441,6 @@ comparison <- data.frame(
 )
 
 print(comparison)
-
 ```
 
 # Random Forest Plot
