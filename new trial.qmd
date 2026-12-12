@@ -186,6 +186,17 @@ cat("Cleaned training observations:", nrow(train_data_clean), "\n")
 
 #Fit random Forest
 ```{r}
+evaluate_model <- function(actual, predicted) {
+
+  RMSE <- sqrt(mean((actual - predicted)^2))
+  MAE <- mean(abs(actual - predicted))
+
+  R2 <- 1 - sum((actual - predicted)^2) /
+    sum((actual - mean(actual))^2)
+
+  return(c(RMSE = RMSE, MAE = MAE, R2 = R2))
+}
+
 set.seed(154)
 
 rf_model <- randomForest(
