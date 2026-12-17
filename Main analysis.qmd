@@ -417,6 +417,7 @@ print(fused_metrics)
 
 
 # Compare three models
+This gives us a comparison of the three methods based on their RMSE, MAE,and R^2 value. 
 ```{r, echo=FALSE}
 
 evaluate_model <- function(actual, predicted) {
