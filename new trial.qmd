@@ -3,7 +3,7 @@ title: "Final Version of Data Analysis"
 format: pdf
 ---
 # Install Packages
-```{r, echo=FALSE}
+```{r, include=FALSE}
 packages <- c(
   "dplyr", "lubridate", "tidyr", "mclust",
   "randomForest", "glmnet", "genlasso", "ggplot2"
@@ -27,7 +27,7 @@ library(ggplot2)
 
 
 # Getting FRED data
-```{r, echo=FALSE}
+```{r, include=FALSE}
 get_fred <- function(series_id) {
 
   url <- paste0(
@@ -63,7 +63,7 @@ awhman <- get_fred("AWHMAN")
 
 #Data processing:
 Here, we are adjusting the time frame of each variables into monthly frequency. 
-```{r}
+```{r, include=FALSE}
 icsa_monthly <- icsa %>%
   mutate(month = floor_date(date, "month")) %>%
   group_by(month) %>%
@@ -72,7 +72,7 @@ icsa_monthly <- icsa %>%
 ```
 
 #Combining Data into one metrix
-```{r, echo=FALSE}
+```{r, include=FALSE}
 data <- unrate %>%
   mutate(month = floor_date(date, "month")) %>%
   select(month, UNRATE) %>%
@@ -122,7 +122,7 @@ test_data <- data[(train_size + 1):n, ]
 ```
 
 #Standardizing data for Gmms
-```{r, echo=FALSE}
+```{r, include=FALSE}
 X_train <- as.matrix(train_data[, predictors])
 
 gmm_mean <- colMeans(X_train)
@@ -148,7 +148,7 @@ summary(gmm)
 ```
 
 # Identifying outliers
-```{r, echo=FALSE}
+```{r, include=FALSE}
 cluster <- gmm$classification
 
 outlier_score <- numeric(nrow(X_train_scaled))
@@ -185,7 +185,7 @@ cat("Cleaned training observations:", nrow(train_data_clean), "\n")
 
 
 #Fit random Forest
-```{r}
+```{r, include=FALSE}
 evaluate_model <- function(actual, predicted) {
 
   RMSE <- sqrt(mean((actual - predicted)^2))
@@ -228,7 +228,7 @@ varImpPlot(rf_model)
 ```
 
 # Fit Lasso
-```{r, echo=FALSE}
+```{r, include=FALSE}
 n_clean <- nrow(train_data_clean)
 
 validation_size <- floor(0.2 * n_clean)
@@ -338,7 +338,7 @@ print(lasso_metrics)
 ```
 
 # Fused Lasso
-```{r, echo=FALSE}
+```{r, include=FALSE}
 D <- matrix(0, nrow = 4, ncol = 5)
 
 for (i in 1:4) {
@@ -413,7 +413,7 @@ print(fused_metrics)
 
 
 # Compare tree models
-```{r}
+```{r, include=FALSE}
 
 evaluate_model <- function(actual, predicted) {
 
