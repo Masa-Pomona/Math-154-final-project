@@ -1,5 +1,5 @@
 ---
-title: "Final Version of Data Analysis"
+title: "Final Version of Data Analysis: comparing Random Forest, Lasso, and Fused Lasso using GMMs data process"
 format: pdf
 ---
 # Install Packages
@@ -27,6 +27,7 @@ library(ggplot2)
 
 
 # Getting FRED data
+In this section, we obtain the data from FRED regarding unemployment rate, Initial Claims, Industrial Production, Federal Funds Rate, CPI, and Average Weekly Hours of Production (awhman). We are also creating a dependent variable and independent variables here.
 ```{r, include=FALSE}
 get_fred <- function(series_id) {
 
@@ -44,11 +45,7 @@ get_fred <- function(series_id) {
 
   return(data)
 }
-```
 
-
-#Dependent Variable and Independent Variables 
-```{r}
 #Dependent Variable
 unrate <- get_fred("UNRATE")
 
@@ -109,7 +106,8 @@ summary(data)
 ```
 
 #Making training and test data 
-```{r}
+We use 80% of the entire data set as our training set and the rest for the test.
+```{r, include=FALSE}
 predictors <- c(
   "ICSA", "INDPRO", "FEDFUNDS", "CPIAUCSL", "AWHMAN"
 )
@@ -136,7 +134,7 @@ X_train_scaled <- scale(
 ```
 
 # 7. FIt GMMs
-```{r}
+```{r, include=FALSE}
 set.seed(154)
 
 gmm <- Mclust(
@@ -146,6 +144,12 @@ gmm <- Mclust(
 
 summary(gmm)
 ```
+#BIC plot
+This plot suggests that using 6 components for GMMs is reasonable.
+```{r}
+plot(gmm, what = "BIC")
+```
+
 
 # Identifying outliers
 ```{r, include=FALSE}
@@ -413,7 +417,7 @@ print(fused_metrics)
 
 
 # Compare tree models
-```{r, include=FALSE}
+```{r}
 
 evaluate_model <- function(actual, predicted) {
 
