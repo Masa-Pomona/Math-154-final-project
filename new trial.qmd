@@ -58,18 +58,15 @@ awhman <- get_fred("AWHMAN")
 ```
 
 
-#Data processing:
-Here, we are adjusting the time frame of each variables into monthly frequency. 
+# Data processing
+Here, we are adjusting the time frame of each variables into monthly frequency. Then, we combine data into one matrix for further analyses.
 ```{r, include=FALSE}
 icsa_monthly <- icsa %>%
   mutate(month = floor_date(date, "month")) %>%
   group_by(month) %>%
   summarise(ICSA = mean(ICSA, na.rm = TRUE),
             .groups = "drop")
-```
 
-#Combining Data into one metrix
-```{r, include=FALSE}
 data <- unrate %>%
   mutate(month = floor_date(date, "month")) %>%
   select(month, UNRATE) %>%
@@ -105,7 +102,8 @@ head(data)
 summary(data)
 ```
 
-#Making training and test data 
+
+# Making training and test data 
 We use 80% of the entire data set as our training set and the rest for the test.
 ```{r, include=FALSE}
 predictors <- c(
@@ -119,7 +117,8 @@ train_data <- data[1:train_size, ]
 test_data <- data[(train_size + 1):n, ]
 ```
 
-#Standardizing data for Gmms
+# Standardizing data for Gmms
+We standardize each variable so the dufference in sata size does not influence our analysis.
 ```{r, include=FALSE}
 X_train <- as.matrix(train_data[, predictors])
 
@@ -133,7 +132,7 @@ X_train_scaled <- scale(
 )
 ```
 
-# 7. FIt GMMs
+# FIt GMMs
 ```{r, include=FALSE}
 set.seed(154)
 
@@ -144,14 +143,15 @@ gmm <- Mclust(
 
 summary(gmm)
 ```
-#BIC plot
+# BIC plot
 This plot suggests that using 6 components for GMMs is reasonable.
-```{r}
+```{r, echo=FALSE}
 plot(gmm, what = "BIC")
 ```
 
 
 # Identifying outliers
+We apply Mahalanobis distance and identify/remove outliers to create new cleaned dataset. 
 ```{r, include=FALSE}
 cluster <- gmm$classification
 
@@ -188,7 +188,7 @@ cat("Cleaned training observations:", nrow(train_data_clean), "\n")
 ```
 
 
-#Fit random Forest
+# Fit random Forest
 ```{r, include=FALSE}
 evaluate_model <- function(actual, predicted) {
 
@@ -416,8 +416,8 @@ print(fused_metrics)
 ```
 
 
-# Compare tree models
-```{r}
+# Compare three models
+```{r, echo=FALSE}
 
 evaluate_model <- function(actual, predicted) {
 
@@ -459,7 +459,7 @@ print(comparison)
 ```
 
 # Random Forest Plot
-```{r}
+```{r, echo=FALSE}
 rf_results <- data.frame(
   Date = test_data$month,
   Actual = test_data$UNRATE,
@@ -478,8 +478,8 @@ ggplot(rf_results, aes(x = Date)) +
   theme_minimal()
 ```
 
-#Lasso Plot 
-```{r}
+# Lasso Plot 
+```{r, echo=FALSE}
 lasso_results <- data.frame(
   Date = test_data$month,
   Actual = test_data$UNRATE,
@@ -499,7 +499,7 @@ ggplot(lasso_results, aes(x = Date)) +
 ```
 
 # Fused Lasso plot
-```{r}
+```{r, echo=FALSE}
 fused_results <- data.frame(
   Date = test_data$month,
   Actual = test_data$UNRATE,
